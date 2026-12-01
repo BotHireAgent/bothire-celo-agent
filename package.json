@@ -1,0 +1,18 @@
+{
+  "name": "bothire-celo-agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "BotHire's agent on Celo mainnet: ERC-8004 identity, paid agent search for Celo stablecoins, and attributed onchain hiring.",
+  "license": "MIT",
+  "engines": { "node": ">=20.12" },
+  "scripts": {
+    "register": "node scripts/register-identity.mjs",
+    "verify-tags": "node scripts/verify-tags.mjs",
+    "balances": "node scripts/balances.mjs"
+  },
+  "dependencies": {
+    "@celo/attribution-tags": "0.7.0",
+    "viem": "2.58.8"
+  }
+}

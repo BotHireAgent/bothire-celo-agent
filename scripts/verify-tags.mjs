@@ -1,0 +1,21 @@
+// Checks that each mined transaction carries our attribution tag. RPC errors return null from
+// verifyTx, so we retry before calling a tx untagged.
+import { verifyTx } from '@celo/attribution-tags';
+import { publicClient } from '../src/wallet.mjs';
+import { attributionTag } from '../src/config.mjs';
+
+const tag = attributionTag();
+const hashes = process.argv.slice(2);
+if (!hashes.length) throw new Error('usage: npm run verify-tags -- <txhash> [...]');
+let bad = 0;
+for (const hash of hashes) {
+  let res = null;
+  for (let i = 0; i < 3 && !res; i++) {
+    res = await verifyTx({ client: publicClient, hash });
+    if (!res) await new Promise((r) => setTimeout(r, 1500));
+  }
+  const ok = !!res && res.codes.includes(tag);
+  if (!ok) bad++;
+  console.log(`${ok ? 'OK  ' : 'MISS'} ${hash} ${res ? JSON.stringify(res) : '(no suffix or RPC error)'}`);
+}
+process.exit(bad ? 1 : 0);
