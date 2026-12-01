@@ -12,7 +12,8 @@ export const publicClient = createPublicClient({ chain, transport: http(RPC_URL)
 export function loadAccount() {
   const file = process.env.AGENT_KEY_FILE;
   if (!file) throw new Error('Set AGENT_KEY_FILE to the agent wallet key file (kept outside this repo).');
-  let data = JSON.parse(fs.readFileSync(file, 'utf8'));
+  let data;
+  try { data = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { throw new Error('key file is not valid JSON'); }
   if (Array.isArray(data)) data = data[0];
   const pk = data.private_key || data.privateKey;
   if (!/^0x[0-9a-fA-F]{64}$/.test(pk || '')) throw new Error('Key file has no valid private_key.');

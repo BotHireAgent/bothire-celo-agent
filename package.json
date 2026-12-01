@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "BotHire's agent on Celo mainnet: ERC-8004 identity, paid agent search for Celo stablecoins, and attributed onchain hiring.",
+  "description": "BotHire's agent on Celo mainnet: ERC-8004 identity, paid agent search for Celo stablecoins, attributed onchain actions.",
   "license": "MIT",
   "engines": { "node": ">=20.12" },
   "scripts": {

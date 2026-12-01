@@ -14,7 +14,11 @@ for (const hash of hashes) {
     res = await verifyTx({ client: publicClient, hash });
     if (!res) await new Promise((r) => setTimeout(r, 1500));
   }
-  const ok = !!res && res.codes.includes(tag);
+  let ok = !!res && res.codes.includes(tag);
+  if (ok && process.env.AGENT_ADDRESS) {
+    const tx = await publicClient.getTransaction({ hash });
+    if (tx.from.toLowerCase() !== process.env.AGENT_ADDRESS.toLowerCase()) { ok = false; res.note = `sent by ${tx.from}, not AGENT_ADDRESS`; }
+  }
   if (!ok) bad++;
   console.log(`${ok ? 'OK  ' : 'MISS'} ${hash} ${res ? JSON.stringify(res) : '(no suffix or RPC error)'}`);
 }

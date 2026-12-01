@@ -3,3 +3,6 @@ node_modules/
 *.key
 *wallet*.json
 runs/private/
+.env.*
+*.pem
+*key*.json

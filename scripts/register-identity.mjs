@@ -19,6 +19,11 @@ const agentURI = `data:application/json;base64,${Buffer.from(json).toString('bas
 
 const already = await publicClient.readContract({ address: IDENTITY_REGISTRY, abi, functionName: 'balanceOf', args: [account.address] });
 console.log(`agent wallet ${account.address} | tag ${tag} | identities already owned: ${already}`);
+const identityFile = new URL('../runs/identity.json', import.meta.url);
+if (fs.existsSync(identityFile) && !process.argv.includes('--again')) {
+  console.log('runs/identity.json exists: this agent is already registered. Pass --again to register another identity.');
+  process.exit(0);
+}
 if (already > 0n && !process.argv.includes('--again')) {
   console.log('This wallet already owns an identity. Pass --again to register another one.');
   process.exit(0);
@@ -29,10 +34,11 @@ console.log('simulation ok');
 if (!send) { console.log('dry run; pass --send to broadcast'); process.exit(0); }
 
 const hash = await client.writeContract(request);
-console.log('tx', hash);
+console.log('tx sent', hash);
 const receipt = await publicClient.waitForTransactionReceipt({ hash });
 if (receipt.status !== 'success') throw new Error(`register reverted: ${hash}`);
 const [ev] = parseEventLogs({ abi, logs: receipt.logs, eventName: 'Registered' });
+if (!ev) throw new Error(`no Registered event in ${hash}; check it on the explorer before retrying`);
 const out = { agentId: ev?.args.agentId?.toString(), owner: ev?.args.owner, tx: hash, block: receipt.blockNumber.toString(), registry: IDENTITY_REGISTRY, chainId: 42220 };
 fs.mkdirSync(new URL('../runs/', import.meta.url), { recursive: true });
 fs.writeFileSync(new URL('../runs/identity.json', import.meta.url), JSON.stringify(out, null, 2));

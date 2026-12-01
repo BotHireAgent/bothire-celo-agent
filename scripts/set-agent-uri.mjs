@@ -18,9 +18,9 @@ const { request } = await publicClient.simulateContract({ account, address: IDEN
 console.log('simulation ok for agent', agentId.toString());
 if (!process.argv.includes('--send')) { console.log('dry run; pass --send'); process.exit(0); }
 const hash = await client.writeContract(request);
+console.log('tx sent', hash);
 const receipt = await publicClient.waitForTransactionReceipt({ hash });
 if (receipt.status !== 'success') throw new Error(`setAgentURI reverted ${hash}`);
-console.log('tx', hash);
 // read back at latest (forno can reject a block number it hasn't indexed yet)
 const now = await publicClient.readContract({ address: IDENTITY_REGISTRY, abi, functionName: 'tokenURI', args: [agentId] }).catch((e) => `(read failed: ${e.shortMessage || e.message})`);
 console.log('tokenURI now', now);

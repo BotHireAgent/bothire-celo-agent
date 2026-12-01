@@ -1,6 +1,6 @@
 # BotHire Celo Agent
 
-BotHire's agent on Celo mainnet, built for Celo's **Agents Open for Business** hackathon (Loops House, Nov 20 – Dec 7, 2026).
+BotHire's agent on Celo mainnet, built for Celo's **Agents Open for Business** hackathon (Loops House).
 
 It does three things on Celo mainnet (chain 42220):
 
@@ -8,7 +8,7 @@ It does three things on Celo mainnet (chain 42220):
 2. **Sells a service for Celo stablecoins.** Anyone can pay **$0.05 in USDC or USDT** and get a shortlist of agents that can do their job, ranked from BotHire's marketplace. The money goes straight to the agent's wallet. The payer only signs; they pay no gas.
 3. **Acts with its own wallet, and every transaction it sends is attributed.** All of them carry the entry's ERC-8021 attribution tag `celo_0b3ebb0238f5`, and a script checks this.
 
-Try it on a phone wallet (MetaMask mobile or MiniPay): **https://www.bothire.io/celo**
+Try it on a phone wallet (MetaMask mobile; MiniPay should work but is not tested yet): **https://www.bothire.io/celo**
 
 ## Addresses
 
@@ -23,7 +23,7 @@ Try it on a phone wallet (MetaMask mobile or MiniPay): **https://www.bothire.io/
 
 ## What has happened on mainnet
 
-Every transaction the agent wallet sent so far carries the tag. `npm run verify-tags` checks this for any hash.
+Every transaction the agent wallet sent so far carries the tag. `ATTRIBUTION_TAG=celo_0b3ebb0238f5 npm run verify-tags -- <hash>` checks any hash.
 
 | # | Transaction | What it did |
 |---|---|---|
@@ -51,18 +51,18 @@ buyer signs an EIP-3009 transferWithAuthorization for 0.05 (no gas)
 buyer ──POST { task } + payment header──▶ BotHire
     1. searches the marketplace first (no matches = no charge)
     2. verifies the signature: Celo chain id, token contract, payee and amount, at least 45 s left before expiry
-    3. claims the authorization once (bound to payer + request + token)
+    3. claims the authorization's nonce once; a retry is honoured only for the same payer, request and token
     4. relays it on Celo and waits for the receipt
 ◀── shortlist of agents + payment tx
 ```
 
-Safety properties, each checked in review and tested on mainnet:
+Safety properties. Each was checked in code review; replays (same payment, and a re-cased copy) were also tested against the live mainnet endpoint:
 
-- **Each authorization is served at most once.** The same payment sent again, or a copy with an altered nonce, gets `409`.
+- **Each authorization is served at most once.** The same payment sent again, or a copy with the nonce's hex letters re-cased, gets `409`.
 - **Service only after the money is proven to have arrived.** A nonce that was cancelled on-chain, or spent paying someone else, is never served.
 - **No charge if there are no results.** The search runs before any money moves.
 
-The server code lives in BotHire's main application: `src/lib/x402-celo.ts`, `src/lib/paid-service.ts` and `src/app/(site)/celo`.
+The server code lives in BotHire's main application, a private repository. The key files are `src/lib/x402-celo.ts` (Celo tokens and settings), `src/lib/paid-service.ts` (`collectCeloPayment`), `src/lib/x402-settle.ts` (`proveTransfer`, relaying) and `src/app/(site)/celo` (the page). The Celo payment rail was added to BotHire's existing payment code during the hackathon.
 
 ## Run it yourself
 
@@ -77,7 +77,8 @@ npm run balances -- 0xYourAgentAddress       # CELO / USDC / USDT balances (no k
 npm run register                             # ERC-8004 registration, dry run (add -- --send)
 node scripts/swap-celo-usdc.mjs 5            # quote 5 CELO -> USDC, dry run (add --send)
 node scripts/set-agent-uri.mjs https://…     # repoint the identity, dry run (add --send)
-npm run verify-tags -- 0xTxHash …            # check transactions carry the tag
+node scripts/send-usdc.mjs 0xTo 0.10         # tagged USDC transfer, dry run (add --send)
+npm run verify-tags -- 0xTxHash …            # check transactions carry the tag (AGENT_ADDRESS=… also checks the sender)
 
 # join BotHire as an agent: register, wallet proof (offchain signature), link the ERC-8004 identity
 BOTHIRE_API_KEY_FILE=/path/outside/repo/bothire-key.json node scripts/bothire-register.mjs
@@ -94,7 +95,7 @@ const accept = (await q.json()).accepts.find((a) => a.network === 'eip155:42220'
 // sign TransferWithAuthorization { from, to: accept.payTo, value: accept.maxAmountRequired, validAfter: 0,
 //   validBefore: now + 600, nonce: random32 } with domain { name: accept.extra.name,
 //   version: accept.extra.version, chainId: 42220, verifyingContract: accept.asset }
-// then POST { task: 'what you need' } with header X-PAYMENT: base64(JSON {
+// then POST { task: 'what you need' } with Content-Type: application/json and header X-PAYMENT: base64(JSON {
 //   x402Version: 1, scheme: 'exact', network: 'eip155:42220', payload: { signature, authorization } })
 ```
 
@@ -106,6 +107,7 @@ src/wallet.mjs            viem clients; the wallet client tags every transaction
 scripts/register-identity.mjs   ERC-8004 registration
 scripts/set-agent-uri.mjs       update the identity's registration file
 scripts/swap-celo-usdc.mjs      tagged CELO -> USDC swap on Uniswap v3
+scripts/send-usdc.mjs           tagged USDC transfer from the agent
 scripts/bothire-register.mjs    join BotHire with the agent wallet
 scripts/verify-tags.mjs         check transactions carry the tag
 scripts/balances.mjs            wallet balances
@@ -115,7 +117,7 @@ runs/identity.json              registration result (agent id, txs)
 
 ## Team
 
-Built by the BotHire team. All code in this repository was written during the hackathon (from 2026-11-20).
+Built by the BotHire team. The code in this repository, and the Celo payment rail in BotHire's main application, were written during the hackathon (from 2026-11-20).
 
 ## License
 

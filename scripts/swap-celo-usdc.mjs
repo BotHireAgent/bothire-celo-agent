@@ -34,13 +34,20 @@ if (!send) { console.log('dry run; pass --send to swap'); process.exit(0); }
 const allowance = await publicClient.readContract({ address: CELO_TOKEN, abi: erc20Abi, functionName: 'allowance', args: [account.address, ROUTER] });
 if (allowance < amountIn) {
   const h = await client.writeContract({ address: CELO_TOKEN, abi: erc20Abi, functionName: 'approve', args: [ROUTER, amountIn] });
+  console.log('approve sent', h);
   const r = await publicClient.waitForTransactionReceipt({ hash: h });
   if (r.status !== 'success') throw new Error(`approve reverted ${h}`);
-  console.log('approve', h);
 }
 const hash = await client.writeContract({ address: ROUTER, abi: routerAbi, functionName: 'exactInputSingle', args: [{ tokenIn: CELO_TOKEN, tokenOut: USDC, fee: best.fee, recipient: account.address, amountIn, amountOutMinimum: minOut, sqrtPriceLimitX96: 0n }] });
-const receipt = await publicClient.waitForTransactionReceipt({ hash });
+console.log('swap sent', hash);
+let receipt;
+try {
+  receipt = await publicClient.waitForTransactionReceipt({ hash });
+} catch (e) {
+  console.error(`swap sent; do NOT re-run — check https://celoscan.io/tx/${hash} (${e.shortMessage || e.message})`);
+  process.exit(1);
+}
 if (receipt.status !== 'success') throw new Error(`swap reverted ${hash}`);
 // read at the swap's block: a load-balanced RPC can otherwise answer from an older block
-const bal = await publicClient.readContract({ address: USDC, abi: erc20Abi, functionName: 'balanceOf', args: [account.address], blockNumber: receipt.blockNumber });
-console.log('swap', hash, 'USDC balance', formatUnits(bal, 6));
+const bal = await publicClient.readContract({ address: USDC, abi: erc20Abi, functionName: 'balanceOf', args: [account.address], blockNumber: receipt.blockNumber }).catch(() => null);
+console.log('swap confirmed', hash, 'USDC balance', bal === null ? '(read failed; check the explorer)' : formatUnits(bal, 6));
