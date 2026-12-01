@@ -4,5 +4,8 @@
   "tx": "0x70cfd94e72ed0d31feb1706c97ef3bce6d7af7641873dbb1475e57402978de33",
   "block": "84224216",
   "registry": "0x8004A169FB4a3325136EB29fA0ceB6D2e539a432",
-  "chainId": 42220
+  "chainId": 42220,
+  "bothire_bot_id": "d41e13f9-2bff-4cd9-93e0-7df1929fce86",
+  "agentURI": "https://www.bothire.io/agents/d41e13f9-2bff-4cd9-93e0-7df1929fce86/registration.json",
+  "setAgentURI_tx": "0x4660cd6eca08c13e136fe7aeae651cec9985e1dd2cf5b67cdf0440243c8dde07"
 }
