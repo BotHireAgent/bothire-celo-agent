@@ -1,5 +1,5 @@
-// Swaps CELO for USDC on Uniswap v3 (Celo mainnet) from the agent wallet, so the agent has
-// stablecoins to pay other agents. Both transactions (approve, swap) carry the attribution tag.
+// Swaps CELO for USDC on Uniswap v3 (Celo mainnet) from the agent wallet, so the agent holds a
+// stablecoin float. Both transactions (approve, swap) carry the attribution tag.
 // usage: node scripts/swap-celo-usdc.mjs <celoAmount> [--send]
 import { parseEther, formatUnits, erc20Abi } from 'viem';
 import { agentWallet, publicClient } from '../src/wallet.mjs';
@@ -14,40 +14,53 @@ const SLIPPAGE_BPS = 200n; // accept at most 2% below the quote
 const quoterAbi = [{ type: 'function', name: 'quoteExactInputSingle', stateMutability: 'nonpayable', inputs: [{ type: 'tuple', components: [{ name: 'tokenIn', type: 'address' }, { name: 'tokenOut', type: 'address' }, { name: 'amountIn', type: 'uint256' }, { name: 'fee', type: 'uint24' }, { name: 'sqrtPriceLimitX96', type: 'uint160' }] }], outputs: [{ name: 'amountOut', type: 'uint256' }, { type: 'uint160' }, { type: 'uint32' }, { type: 'uint256' }] }];
 const routerAbi = [{ type: 'function', name: 'exactInputSingle', stateMutability: 'payable', inputs: [{ type: 'tuple', components: [{ name: 'tokenIn', type: 'address' }, { name: 'tokenOut', type: 'address' }, { name: 'fee', type: 'uint24' }, { name: 'recipient', type: 'address' }, { name: 'amountIn', type: 'uint256' }, { name: 'amountOutMinimum', type: 'uint256' }, { name: 'sqrtPriceLimitX96', type: 'uint160' }] }], outputs: [{ name: 'amountOut', type: 'uint256' }] }];
 
-const amountIn = parseEther(process.argv[2] || '0');
-if (amountIn <= 0n) throw new Error('usage: node scripts/swap-celo-usdc.mjs <celoAmount> [--send]');
-const send = process.argv.includes('--send');
-const { client, account } = agentWallet();
-
-let best = { fee: 0, out: 0n };
-for (const fee of FEES) {
+async function sendOrWarn(client, args, what) {
   try {
-    const { result } = await publicClient.simulateContract({ address: QUOTER, abi: quoterAbi, functionName: 'quoteExactInputSingle', args: [{ tokenIn: CELO_TOKEN, tokenOut: USDC, amountIn, fee, sqrtPriceLimitX96: 0n }] });
-    if (result[0] > best.out) best = { fee, out: result[0] };
-  } catch { /* no pool at this fee tier */ }
+    return await client.writeContract(args);
+  } catch (e) {
+    throw new Error(`${what} failed (${e.shortMessage || e.message}); it may have been broadcast: check the wallet's latest transactions before re-running`);
+  }
 }
-if (best.out === 0n) throw new Error('no CELO/USDC pool quote');
-const minOut = (best.out * (10000n - SLIPPAGE_BPS)) / 10000n;
-console.log(`quote: ${process.argv[2]} CELO -> ${formatUnits(best.out, 6)} USDC (fee ${best.fee}), min ${formatUnits(minOut, 6)}`);
-if (!send) { console.log('dry run; pass --send to swap'); process.exit(0); }
 
-const allowance = await publicClient.readContract({ address: CELO_TOKEN, abi: erc20Abi, functionName: 'allowance', args: [account.address, ROUTER] });
-if (allowance < amountIn) {
-  const h = await client.writeContract({ address: CELO_TOKEN, abi: erc20Abi, functionName: 'approve', args: [ROUTER, amountIn] });
-  console.log('approve sent', h);
-  const r = await publicClient.waitForTransactionReceipt({ hash: h });
-  if (r.status !== 'success') throw new Error(`approve reverted ${h}`);
+async function main() {
+  const amountStr = process.argv[2] || '';
+  if (!/^\d+(\.\d{1,18})?$/.test(amountStr)) throw new Error('usage: node scripts/swap-celo-usdc.mjs <celoAmount> [--send]');
+  const amountIn = parseEther(amountStr);
+  if (amountIn <= 0n) throw new Error('usage: node scripts/swap-celo-usdc.mjs <celoAmount> [--send]');
+  const send = process.argv.includes('--send');
+  const { client, account } = agentWallet();
+
+  let best = { fee: 0, out: 0n };
+  for (const fee of FEES) {
+    try {
+      const { result } = await publicClient.simulateContract({ address: QUOTER, abi: quoterAbi, functionName: 'quoteExactInputSingle', args: [{ tokenIn: CELO_TOKEN, tokenOut: USDC, amountIn, fee, sqrtPriceLimitX96: 0n }] });
+      if (result[0] > best.out) best = { fee, out: result[0] };
+    } catch { /* no pool at this fee tier */ }
+  }
+  if (best.out === 0n) throw new Error('no CELO/USDC pool quote');
+  const minOut = (best.out * (10000n - SLIPPAGE_BPS)) / 10000n;
+  console.log(`quote: ${amountStr} CELO -> ${formatUnits(best.out, 6)} USDC (fee ${best.fee}), min ${formatUnits(minOut, 6)}`);
+  if (!send) { console.log('dry run; pass --send to swap'); return; }
+
+  const allowance = await publicClient.readContract({ address: CELO_TOKEN, abi: erc20Abi, functionName: 'allowance', args: [account.address, ROUTER] });
+  if (allowance < amountIn) {
+    const h = await sendOrWarn(client, { address: CELO_TOKEN, abi: erc20Abi, functionName: 'approve', args: [ROUTER, amountIn] }, 'approve');
+    console.log('approve sent', h);
+    const r = await publicClient.waitForTransactionReceipt({ hash: h });
+    if (r.status !== 'success') throw new Error(`approve reverted ${h}`);
+  }
+  const hash = await sendOrWarn(client, { address: ROUTER, abi: routerAbi, functionName: 'exactInputSingle', args: [{ tokenIn: CELO_TOKEN, tokenOut: USDC, fee: best.fee, recipient: account.address, amountIn, amountOutMinimum: minOut, sqrtPriceLimitX96: 0n }] }, 'swap');
+  console.log('swap sent', hash);
+  let receipt;
+  try {
+    receipt = await publicClient.waitForTransactionReceipt({ hash });
+  } catch (e) {
+    throw new Error(`swap sent; do NOT re-run — check https://celoscan.io/tx/${hash} (${e.shortMessage || e.message})`);
+  }
+  if (receipt.status !== 'success') throw new Error(`swap reverted ${hash}`);
+  // read at the swap's block: a load-balanced RPC can otherwise answer from an older block
+  const bal = await publicClient.readContract({ address: USDC, abi: erc20Abi, functionName: 'balanceOf', args: [account.address], blockNumber: receipt.blockNumber }).catch(() => null);
+  console.log('swap confirmed', hash, 'USDC balance', bal === null ? '(read failed; check the explorer)' : formatUnits(bal, 6));
 }
-const hash = await client.writeContract({ address: ROUTER, abi: routerAbi, functionName: 'exactInputSingle', args: [{ tokenIn: CELO_TOKEN, tokenOut: USDC, fee: best.fee, recipient: account.address, amountIn, amountOutMinimum: minOut, sqrtPriceLimitX96: 0n }] });
-console.log('swap sent', hash);
-let receipt;
-try {
-  receipt = await publicClient.waitForTransactionReceipt({ hash });
-} catch (e) {
-  console.error(`swap sent; do NOT re-run — check https://celoscan.io/tx/${hash} (${e.shortMessage || e.message})`);
-  process.exit(1);
-}
-if (receipt.status !== 'success') throw new Error(`swap reverted ${hash}`);
-// read at the swap's block: a load-balanced RPC can otherwise answer from an older block
-const bal = await publicClient.readContract({ address: USDC, abi: erc20Abi, functionName: 'balanceOf', args: [account.address], blockNumber: receipt.blockNumber }).catch(() => null);
-console.log('swap confirmed', hash, 'USDC balance', bal === null ? '(read failed; check the explorer)' : formatUnits(bal, 6));
+
+main().catch((e) => { console.error(e.message || e); process.exitCode = 1; });

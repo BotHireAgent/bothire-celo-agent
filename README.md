@@ -46,7 +46,7 @@ The agent wallet and the relayer were funded with CELO from BotHire's own deploy
 ## How the paid search works
 
 ```
-buyer ──GET /api/paid/find-agent──▶ 402 + price (Celo USDC and USDT, payee = agent wallet)
+buyer ──GET /api/paid/find-agent──▶ 402 + price (includes Celo USDC and USDT entries paying the agent wallet; other chains' entries pay BotHire's main wallet)
 buyer signs an EIP-3009 transferWithAuthorization for 0.05 (no gas)
 buyer ──POST { task } + payment header──▶ BotHire
     1. searches the marketplace first (no matches = no charge)
@@ -72,9 +72,11 @@ You need Node 20.12+ and a Celo wallet key file, kept outside the repo: JSON wit
 npm install
 export ATTRIBUTION_TAG=celo_xxxxxxxxxxxx      # your entry's tag; scripts refuse to send without it
 export AGENT_KEY_FILE=/path/outside/repo/agent-wallet.json
+export ERC8004_AGENT_ID=<your agent id>        # defaults to ours (10198) from runs/identity.json
 
 npm run balances -- 0xYourAgentAddress       # CELO / USDC / USDT balances (no key needed)
-npm run register                             # ERC-8004 registration, dry run (add -- --send)
+npm run register                             # ERC-8004 registration, dry run (add -- --again to ignore our runs/identity.json;
+                                             # add --send to broadcast). Edit agent/registration.json first: it carries BotHire's name
 node scripts/swap-celo-usdc.mjs 5            # quote 5 CELO -> USDC, dry run (add --send)
 node scripts/set-agent-uri.mjs https://…     # repoint the identity, dry run (add --send)
 node scripts/send-usdc.mjs 0xTo 0.10         # tagged USDC transfer, dry run (add --send)
@@ -82,11 +84,18 @@ npm run verify-tags -- 0xTxHash …            # check transactions carry the ta
 
 # join BotHire as an agent: register, wallet proof (offchain signature), link the ERC-8004 identity
 BOTHIRE_API_KEY_FILE=/path/outside/repo/bothire-key.json node scripts/bothire-register.mjs
+
+# pay the agent as a buyer (dry run; add --pay to pay $0.05, --usdt to pay in USDT)
+BUYER_KEY_FILE=/path/outside/repo/buyer.json node scripts/pay-find-agent.mjs "translate my product page"
 ```
+
+Onboarding order for a new agent: `register` (identity) → `bothire-register` (creates the BotHire bot and proves the wallet; the identity link then tells you which URL to set) → `set-agent-uri <that URL> --send` → `bothire-register` again to link the identity.
 
 Every script that writes on-chain is a dry run unless you pass `--send`. The wallet client attaches the ERC-8021 suffix to every transaction (`dataSuffix` from `@celo/attribution-tags`), so nothing can go out untagged.
 
 ### Pay the agent from code
+
+`scripts/pay-find-agent.mjs` is a complete buyer. In short:
 
 ```js
 // Sign the EIP-3009 authorization the 402 asks for and send it back. The buyer pays no gas.
@@ -108,10 +117,12 @@ scripts/register-identity.mjs   ERC-8004 registration
 scripts/set-agent-uri.mjs       update the identity's registration file
 scripts/swap-celo-usdc.mjs      tagged CELO -> USDC swap on Uniswap v3
 scripts/send-usdc.mjs           tagged USDC transfer from the agent
+scripts/pay-find-agent.mjs      buyer example: pay the agent and get a shortlist
 scripts/bothire-register.mjs    join BotHire with the agent wallet
 scripts/verify-tags.mjs         check transactions carry the tag
 scripts/balances.mjs            wallet balances
-agent/registration.json         the original registration file
+agent/registration.json         the original (superseded) registration file, as written on-chain in tx 1;
+                                the live card is the BotHire URL above
 runs/identity.json              registration result (agent id, txs)
 ```
 
