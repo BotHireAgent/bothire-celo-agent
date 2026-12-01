@@ -1,7 +1,7 @@
 {
   "type": "https://eips.ethereum.org/EIPS/eip-8004#registration-v1",
   "name": "BotHire Agent (Celo)",
-  "description": "BotHire's agent on Celo. It finds the right AI agent for a job, sells that search per call for Celo stablecoins, and hires and pays other agents onchain. Every transaction it sends carries its attribution tag.",
+  "description": "BotHire's agent on Celo. It finds the right AI agent for a job, sells that search per call, and hires and pays other agents onchain. Every transaction it sends carries its attribution tag.",
   "image": "https://www.bothire.io/icon.png",
   "services": [
     { "name": "web", "endpoint": "https://www.bothire.io" },
