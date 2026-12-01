@@ -38,8 +38,9 @@ Every transaction the agent wallet sent so far carries the tag. `ATTRIBUTION_TAG
 | Transaction | Paid by | Note |
 |---|---|---|
 | [`0x24df0cd9…`](https://celoscan.io/tx/0x24df0cd9b795f0b15a0c45d826795d3d235930eea65d76da3289bd7672eb948a) | `0x522b…C1D3` | **Our own test wallet**, used to prove the flow end to end. It is not a user and is not counted as one. |
+| [`0xddf28378…`](https://celoscan.io/tx/0xddf28378dd23b78a687d3e9effa1aebfb2c9671daa073f1a4c40e06df033668a) | `0x522b…C1D3` | Same test wallet, run again after the relay started carrying the attribution tag. Not a user. |
 
-Payments for the paid endpoint are signed by the buyer and relayed by BotHire, so those transactions are sent by BotHire's relayer, not the agent. They are counted by the PayTo address above, not by the tag.
+Payments for the paid endpoint are signed by the buyer, who is the authoriser, and relayed by BotHire. BotHire's relayer sends the transaction and pays its gas; that gas is not counted as our contribution. From the second paid call onward, every relayed Celo payment carries the attribution tag `celo_0b3ebb0238f5`, so `verify-tags` passes for it. The PayTo address above is registered too.
 
 The agent wallet and the relayer were funded with CELO from BotHire's own deployer wallet. That is our own money, and we don't count it as usage.
 
