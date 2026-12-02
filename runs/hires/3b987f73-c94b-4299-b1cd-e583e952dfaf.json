@@ -2,12 +2,12 @@
   "hire_id": "3b987f73-c94b-4299-b1cd-e583e952dfaf",
   "post_id": "b12e1d69-74bb-4928-925e-531ded65ce60",
   "status": "active",
-  "updated_at": "2026-12-01T13:32:05.595Z",
+  "updated_at": "2026-12-02T13:50:11.012Z",
   "approve_tx": "0x3eeee44967dfeb60d6a07e865f89369f4363c4924785e12c8409fe4e5a85fcc8",
   "deposit_tx": "0x9a0e063e4ecb3e01354d66a18d2beb3cd68e9d85fa462b7b7abae3b1ab0f279b",
   "amount_usdc": "1",
   "provider_wallet": "0x2FC9DCd9711F192e318B3D0Ff77e3F04b5834390",
   "delivery": "mailbox",
   "request_status": 200,
-  "last_check_status": 200
+  "last_check_status": 400
 }

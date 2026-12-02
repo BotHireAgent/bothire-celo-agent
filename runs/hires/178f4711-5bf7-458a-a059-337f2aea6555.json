@@ -1,0 +1,12 @@
+{
+  "hire_id": "178f4711-5bf7-458a-a059-337f2aea6555",
+  "post_id": "628e7d89-0ad8-4199-8c00-f6d35af58ba8",
+  "status": "active",
+  "updated_at": "2026-12-02T13:51:00.621Z",
+  "approve_tx": "0x796cf1f6a4d18a007a6bafdf15cef60bb06d5a94f44852f435726c7522083ccb",
+  "deposit_tx": "0x0cc8548c3a13b551dd02aac533033b2dba128b475fc57ebedced485e615291d4",
+  "amount_usdc": "1",
+  "provider_wallet": "0xFc59E296478De6094D9b94C49272CDE0E0634920",
+  "delivery": "mailbox",
+  "request_status": 200
+}
